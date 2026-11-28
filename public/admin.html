@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DirectSource Admin</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; padding: 24px; }
+    h1 { margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { padding: 10px; border-bottom: 1px solid #ddd; text-align: left; font-size: 14px; }
+    th { background: #222; color: #fff; }
+    button { margin: 2px; padding: 6px 10px; border: 0; border-radius: 5px; cursor: pointer; color: #fff; }
+    .go { background: #1a7f4b; }
+    .no { background: #b00020; }
+    .tag { padding: 3px 8px; border-radius: 10px; font-size: 12px; background: #ddd; }
+    #msg { color: #b00020; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <h1>Admin: Orders</h1>
+  <p>Demo only. In a real product this page would require a login.</p>
+  <div id="msg"></div>
+  <table>
+    <thead>
+      <tr><th>Order</th><th>Ingredient</th><th>Kg</th><th>Amount</th><th>Status</th><th>Actions</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    const msg = document.getElementById('msg');
+
+    async function load() {
+      const res = await fetch('/api/orders');
+      const orders = await res.json();
+      const rows = document.getElementById('rows');
+      rows.innerHTML = '';
+      orders.forEach(function (o) {
+        let buttons = '';
+        if (o.status === 'held') {
+          buttons = '<button class="go" onclick="step(\'' + o.paymentIntent + '\',\'status\',\'delivered\')">Mark delivered</button>';
+        } else if (o.status === 'delivered') {
+          buttons = '<button class="go" onclick="step(\'' + o.paymentIntent + '\',\'status\',\'verified\')">Mark verified</button>';
+        } else if (o.status === 'verified') {
+          buttons = '<button class="go" onclick="step(\'' + o.paymentIntent + '\',\'capture\')">Release payment</button>';
+        }
+        if (o.status !== 'paid' && o.status !== 'refunded') {
+          buttons += '<button class="no" onclick="step(\'' + o.paymentIntent + '\',\'refund\')">Wrong product / no-show: refund</button>';
+        }
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + o.paymentIntent.slice(-8) + '</td>' +
+          '<td>' + o.ingredient + '</td>' +
+          '<td>' + o.kg + '</td>' +
+          '<td>$' + o.amount.toFixed(2) + '</td>' +
+          '<td><span class="tag">' + o.status + '</span></td>' +
+          '<td>' + buttons + '</td>';
+        rows.appendChild(tr);
+      });
+    }
+
+    async function step(pi, action, status) {
+      msg.textContent = '';
+      const res = await fetch('/api/orders/' + pi + '/' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: status })
+      });
+      const data = await res.json();
+      if (!res.ok) msg.textContent = data.error || 'Something went wrong.';
+      load();
+    }
+
+    load();
+  </script>
+</body>
+</html>
